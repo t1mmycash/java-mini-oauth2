@@ -2,11 +2,15 @@ package ru.yandex.practicum.oauth0.auth.service;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import ru.yandex.practicum.oauth0.auth.dto.GrantFlow;
 import ru.yandex.practicum.oauth0.auth.dto.TokenInspectionResponse;
 import ru.yandex.practicum.oauth0.auth.dto.TokenDeliveryResponse;
+import ru.yandex.practicum.oauth0.auth.dto.UserCredentialsRequest;
 import ru.yandex.practicum.oauth0.auth.exception.OAuthException;
+import ru.yandex.practicum.oauth0.auth.http.BasicAuthCredentials;
 import ru.yandex.practicum.oauth0.auth.model.Client;
 import ru.yandex.practicum.oauth0.auth.model.RefreshToken;
 import ru.yandex.practicum.oauth0.auth.model.User;
@@ -255,5 +259,34 @@ public class TokenService {
                 .expiresIn(authProperties.getAccessTokenTimeToLive().getSeconds())
                 .refreshToken(refreshToken)
                 .build();
+    }
+
+    public TokenDeliveryResponse issueToken(
+            GrantFlow grantType,
+            String authorizationHeader,
+            UserCredentialsRequest credentialsBody) {
+
+        log.debug("Processing token request with grant type: {}", grantType);
+
+        return switch (grantType) {
+            case PASSWORD -> {
+                if (credentialsBody == null ||
+                        StringUtils.isAnyBlank(credentialsBody.getUsername(), credentialsBody.getPassword())) {
+                    log.warn("Password grant missing username or password");
+                    throw OAuthException.malformedRequest("Username and password are required for password grant");
+                }
+                yield processPasswordGrant(
+                        credentialsBody.getUsername(),
+                        credentialsBody.getPassword()
+                );
+            }
+            case CLIENT_CREDENTIALS -> {
+                BasicAuthCredentials clientCredentials = BasicAuthCredentials.extractFromHeader(authorizationHeader);
+                yield processClientCredentialsGrant(
+                        clientCredentials.clientId(),
+                        clientCredentials.clientSecret()
+                );
+            }
+        };
     }
 }

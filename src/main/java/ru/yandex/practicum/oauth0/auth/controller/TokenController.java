@@ -39,26 +39,7 @@ public class TokenController {
 
         log.debug("Token request received with grant type: {}", grantType);
 
-        return switch (grantType) {
-            case PASSWORD -> {
-                if (credentialsBody == null ||
-                        StringUtils.isAnyBlank(credentialsBody.getUsername(), credentialsBody.getPassword())) {
-                    log.warn("Password grant missing username or password");
-                    throw OAuthException.malformedRequest("Username and password are required for password grant");
-                }
-                yield tokenService.processPasswordGrant(
-                        credentialsBody.getUsername(),
-                        credentialsBody.getPassword()
-                );
-            }
-            case CLIENT_CREDENTIALS -> {
-                BasicAuthCredentials clientCredentials = BasicAuthCredentials.extractFromHeader(authorizationHeader);
-                yield tokenService.processClientCredentialsGrant(
-                        clientCredentials.clientId(),
-                        clientCredentials.clientSecret()
-                );
-            }
-        };
+        return tokenService.issueToken(grantType, authorizationHeader, credentialsBody);
     }
 
     @PostMapping("/refresh")
